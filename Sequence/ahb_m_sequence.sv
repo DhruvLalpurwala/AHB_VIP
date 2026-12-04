@@ -6,8 +6,8 @@
   /////////////////////////////////////////////////////
 
                //normal sequence ////
-class ahb_m_sequence extends uvm_sequence#(ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH));
-    ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH) req;
+class ahb_m_sequence extends uvm_sequence#(ahb_seq_item);
+    ahb_seq_item req;
     `uvm_object_utils(ahb_m_sequence)
     int NO_OF_TRANS;
     int BURST_OP, SIZE;
@@ -23,7 +23,7 @@ class ahb_m_sequence extends uvm_sequence#(ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH
         `uvm_info("SEQ", $sformatf("Found WRITE: %b", WRITE), UVM_NONE)
       end
       if ($value$plusargs("BURST_OPERATION=%d",BURST_OP)) begin
-        `uvm_info("SEQ", $sformatf("FoundBURST_OP: %0d", BURST_OP), UVM_NONE)
+        `uvm_info("SEQ", $sformatf("Found BURST_OP: %0d", BURST_OP), UVM_NONE)
       end   
       if ($value$plusargs("TRANSFER_SIZE=%d", SIZE)) begin
         `uvm_info("SEQ", $sformatf("Found SIZE: %0d", SIZE), UVM_NONE)
@@ -32,11 +32,11 @@ class ahb_m_sequence extends uvm_sequence#(ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      repeat(NO_OF_TRANS) begin
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      for (int i = 0; i<NO_OF_TRANS; i++) begin
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
           assert(req.randomize with {HBURST == 0;});  /////randomize the sequence items and send it to the driver
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
           req.print();
       finish_item(req); 
       end
@@ -55,21 +55,20 @@ class ahb_wr_rd extends ahb_m_sequence;
       `uvm_info("SEQ", "inside body", UVM_NONE);
 
       for (int i = 0; i<NO_OF_TRANS; i++) begin
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
         if(i%2 == 0)begin
           assert(req.randomize with {HWRITE == 1'b1;
-				     HBURST == 0;
-                                     HSIZE == SIZE;});  /////randomize the sequence items and send it to the driver
+				     HBURST == 0;});  /////randomize the sequence items and send it to the driver
           ADDR_L = req.HADDR;
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
           req.print();
           end
         else begin
               assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L; 
-                                         HBURST == 0; 
-                                         HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-              req.print();
+                                         HBURST == 0;});
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+          req.print();
         end
         finish_item(req); 
       end
@@ -87,32 +86,31 @@ class ahb_wr_wr_rd extends ahb_m_sequence;
   
   task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
-        	assert(req.randomize with {HWRITE == 1;
-      			   	   	   HBURST == 0;
-					   HSIZE == SIZE;});
-        ADDR_L = req.HADDR;
-	req.print();
+          assert(req.randomize with {HWRITE == 1;
+      			   	   	   HBURST == 0;});
+          ADDR_L = req.HADDR;
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",0), UVM_NONE);
+	  req.print();
       finish_item(req);
 
-      for (int i = 0; i < NO_OF_TRANS; i++) begin
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      for (int i = 0; i < NO_OF_TRANS-2; i++) begin
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
         	assert(req.randomize with {HWRITE == 1; HADDR == ADDR_L;
-      			   	   	   HBURST == 0;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+      			   	   	   HBURST == 0;});
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i+1), UVM_NONE);
+	  req.print();
       finish_item(req);
       end
 
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
         	assert(req.randomize with {HWRITE == 0; HADDR == ADDR_L;
-      			   	   	   HBURST == 0;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+      			   	   	   HBURST == 0;});
+          `uvm_info("SEQ", "Single Read", UVM_NONE);
+	  req.print();
       finish_item(req);
   endtask
   
@@ -128,24 +126,22 @@ class ahb_wr_wr extends ahb_m_sequence ;
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
         	assert(req.randomize with {HWRITE == WRITE;
-      			   	   	   HBURST == BURST_OP;
-					   HSIZE == SIZE;});
+      			   	   	   			   HBURST == BURST_OP;});
         ADDR_L = req.HADDR;
           `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+	  req.print();
       finish_item(req);
 
-      for (int i = 0; i < NO_OF_TRANS; i++) begin
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      for (int i = 0; i < NO_OF_TRANS-1; i++) begin
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
         	assert(req.randomize with {HWRITE == WRITE; HADDR == ADDR_L;
-      			   	   	   HBURST == BURST_OP;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+      			   	   	   HBURST == BURST_OP;});
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i+1), UVM_NONE);
+	  req.print();
       finish_item(req);
       end
     endtask
@@ -164,12 +160,11 @@ class ahb_rd extends ahb_m_sequence;
       `uvm_info("SEQ", "inside body", UVM_LOW);
       for (int i = 0; i<NO_OF_TRANS; i++) begin
        // `uvm_info("SEQ", $sformatf("inside body I = %0d", i), UVM_LOW);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
-        assert(req.randomize with {HWRITE == 1'b0; HADDR inside {[0:1023]};
-				   HBURST == 0;
-                                   HSIZE == SIZE;});  /////randomize the sequence items and send it to the driver
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+          assert(req.randomize with {HWRITE == 1'b0; HADDR inside {[0:1023]};
+				                     HBURST == 0;});  /////randomize the sequence items and send it to the driver
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
           req.print();
                                    
       finish_item(req); 
@@ -182,22 +177,33 @@ endclass
 // 
 class ahb_wr extends ahb_m_sequence;
     `uvm_object_utils(ahb_wr)
-     
+	int no_of_trans;
+	bit TRANS;
+    
     function new(string name = "ahb_wr");
       super.new(name);
     endfunction
  
     task body();
       `uvm_info("SEQ", $sformatf( "inside body NO_OF_TRANS: %d",NO_OF_TRANS), UVM_NONE);
-      for (int i = 0; i<NO_OF_TRANS; i++) begin
-       // `uvm_info("SEQ", $sformatf("inside body I = %0d", i), UVM_NONE);
-      req = ahb_seq_item#(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+
+	  if ($value$plusargs("TRANSFER=%b", TRANS)) begin
+        `uvm_info("SEQ", $sformatf("Found TRANSFER: %0b", TRANS), UVM_NONE)
+      end
+
+	  if (TRANS == 1) begin
+		no_of_trans = NO_OF_TRANS;
+	  end
+	  else begin
+		no_of_trans = $urandom_range(1,1000);
+	  end
+      for (int i = 0; i<no_of_trans; i++) begin
+      req = ahb_seq_item ::type_id::create("req");
       start_item(req);
-  //     assert(req.randomize());
          assert(req.randomize with {HWRITE == WRITE;
-				    HBURST ==BURST_OP;
-                                    HSIZE == SIZE;});  /////randomize the sequence items and send it to the driver
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+				                    HBURST ==BURST_OP;});  /////randomize the sequence items and send it to the driver
+          
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
           req.print();
       finish_item(req); 
       end
@@ -206,41 +212,7 @@ endclass
 // 
 //                                                           ////////Wr -> Rd Burst////////////////////
 // 
-class ahb_burst_wr_rd extends ahb_m_sequence;
-    `uvm_object_utils(ahb_burst_wr_rd)
-
-    function new(string name = "ahb_burst_wr_rd");
-      super.new(name);
-    endfunction
- 
-    task body();
-      `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b1;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;});
-	ADDR_L = req.HADDR;
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
-      
-
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
-      //end
-    endtask
-endclass
-
-                                                      //////////BURST////////////
-
-class ahb_burst extends ahb_m_sequence ;
+class ahb_burst extends ahb_m_sequence;
     `uvm_object_utils(ahb_burst)
 
     function new(string name = "ahb_burst");
@@ -249,131 +221,124 @@ class ahb_burst extends ahb_m_sequence ;
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	assert(req.randomize with {HWRITE == WRITE;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
+
+      for (int i = 0; i<NO_OF_TRANS; i++) begin
+          req = ahb_seq_item  ::type_id::create("req");
+          start_item(req);
+	        if(i%2 == 0)begin
+	        	assert(req.randomize with {HWRITE == 1'b1;
+	      			   	   	   			   HBURST ==BURST_OP;
+						                   HSIZE == SIZE;});
+		    ADDR_L = req.HADDR;
+	        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+		    req.print();  	
+	        end
+	
+		else begin
+			assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L;
+	      			   	   	   		   HBURST == BURST_OP;
+						   			   HSIZE == SIZE;});
+	        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+		    req.print();
+		end
+          finish_item(req);
+      end
     endtask
 endclass
 
-                                                      //////////RandomizedBURST_OP////////////
+                                                      //////////BURST////////////
 
-class ahb_random_burst extends ahb_m_sequence ;
-    `uvm_object_utils(ahb_random_burst)
+class ahb_burst_wait_state extends ahb_m_sequence ;
+    `uvm_object_utils(ahb_burst_wait_state)
 
-    function new(string name = "ahb_random_burst");
+    function new(string name = "ahb_burst_wait_state");
       super.new(name);
     endfunction
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item#(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
+      start_item(req);
+        	assert(req.randomize with {HWRITE == WRITE;
+      			   	   	   			   HBURST ==BURST_OP;
+					   				   HSIZE == SIZE;});
+          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+	      req.print();
+      finish_item(req);
+    endtask
+endclass
+
+                                                      //////////Stress Test////////////
+
+class ahb_stress_test extends ahb_m_sequence ;
+    `uvm_object_utils(ahb_stress_test)
+
+    function new(string name = "ahb_stress_test");
+      super.new(name);
+    endfunction
+ 
+    task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
       repeat(NO_OF_TRANS) begin
+      req = ahb_seq_item ::type_id::create("req");
       start_item(req);
         	assert(req.randomize);
           `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+	       req.print();
       finish_item(req);
       end
     endtask
 endclass
-                                                       ////////Wr->Rd different SIZE
+                                                       ////////Unique Address
 
-class ahb_wr_rd_diff_size extends ahb_m_sequence ;
-    `uvm_object_utils(ahb_wr_rd_diff_size)
+class ahb_addr extends ahb_m_sequence ;
+    `uvm_object_utils(ahb_addr)
 
-    function new(string name = "ahb_wr_rd_diff_size");
+
+    function new(string name = "ahb_addr");
       super.new(name);
     endfunction
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item  ::type_id::create("req");
+      repeat(NO_OF_TRANS) begin
       start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b1;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == BIT_32;});
-        ADDR_L = req.HADDR;
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+      req.size_aligned_add_boundary.constraint_mode(0);
+        	assert(req.randomize with {HADDR inside {32'h0000_0000, 32'h5555_5555, 32'hAAAA_AAAA, 32'hFFFF_FFFF};
+					   HADDR dist {32'h0000_0000 := 25, 32'h5555_5555 := 25, 32'hAAAA_AAAA := 25, 32'hFFFF_FFFF := 25};
+					   !(HBURST inside {INCR});});
+        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+	    req.print();
       finish_item(req);
-
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;});
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
+      end
     endtask
 endclass
 
+                                              ////Aligned Address
 
-                                                       ////////Wr->Rd same SIZE
-
-class ahb_wr_rd_same_size extends ahb_m_sequence ;
-    `uvm_object_utils(ahb_wr_rd_same_size)
-
-    bit[ADDR_WIDTH-1 :0] ADDR_L;
-
-    function new(string name = "ahb_wr_rd_same_size");
+class ahb_aligned_addr extends ahb_m_sequence;
+    `uvm_object_utils(ahb_aligned_addr)
+    
+    function new(string name = "ahb_aligned_addr");
       super.new(name);
     endfunction
- 
-    task body();
-      `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b1;
-      			   	   	   HBURST == 0;
-					   HSIZE == BIT_32;});
-        ADDR_L = req.HADDR;
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
 
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+    task body();
+      `uvm_info("SEQ", "Inside Body", UVM_NONE);
+      repeat(NO_OF_TRANS) begin
+      req = ahb_seq_item ::type_id::create("req");
       start_item(req);
-        	assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L;
-      			   	   	   HBURST == 0;
-					   HSIZE == BIT_32;});
+      req.size_aligned_add_boundary.constraint_mode(0);
+         	assert(req.randomize with {HBURST == BURST_OP;});
           `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+	      req.print();
       finish_item(req);
+      end
     endtask
 endclass
 
-                                                      /////1KB Address Boundary cross 
-                                                        //burst 16 and SIZE 1024
-
-class ahb_addr_boundary extends ahb_m_sequence;
-    `uvm_object_utils(ahb_addr_boundary)
-
-    function new(string name = "ahb_addr_boundary");
-      super.new(name);
-    endfunction
- 
-    task body();
-      `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-             
-        	if (!(req.randomize with {HWRITE == 1'b1;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;})) begin
-                `uvm_fatal("RND_FAIL", "Inline function randomization failed!")
-                end
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
-      //end
-    endtask
-endclass
+													/////1KB Address Boundary cross 
 
 class ahb_boundary extends ahb_m_sequence;
     `uvm_object_utils(ahb_boundary)
@@ -384,69 +349,132 @@ class ahb_boundary extends ahb_m_sequence;
 
     task body();
       `uvm_info("SEQ", "Inside Body", UVM_NONE);
-      req = ahb_seq_item#(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
+      req = ahb_seq_item ::type_id::create("req");
       start_item(req);
-         	assert(req.randomize with {HWRITE == WRITE;
-      			   	   	   HBURST == 0;
-					   HSIZE == 2;});
-        ADDR_L = req.HADDR;
-          `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
-      finish_item(req);
-
-      for (int i = 0; i < NO_OF_TRANS; i++) begin
-      req = ahb_seq_item#(ADDR_WIDTH, DATA_WIDTH)::type_id::create("req");
-      start_item(req);
-        	if (!(req.randomize with {HWRITE == 1'b1; HADDR == ADDR_L + i;
-      			   	   	   HBURST ==BURST_OP;
-					   HSIZE == SIZE;})) begin
+      req.ahb_1kb_boundary.constraint_mode(0);
+        	if (!(req.randomize with {HADDR inside {['d1012:'d1020]} ;
+      			   	   	   HBURST ==BURST_OP; HSIZE == 2;})) begin
                 `uvm_fatal("RND_FAIL", "Inline function randomization failed!")
                 end
           `uvm_info("SEQ", "Sequence Items", UVM_NONE);
-	req.print();
+	      req.print();
       finish_item(req);
+    endtask
+endclass
+
+
+					//////////Write Strobe////////////////
+               
+class ahb_strb extends ahb_m_sequence;
+    `uvm_object_utils(ahb_strb)
+     
+    function new(string name = "ahb_strb");
+      super.new(name);
+    endfunction
+ 
+    task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
+
+      for (int i = 0; i<NO_OF_TRANS; i++) begin
+      req = ahb_seq_item  ::type_id::create("req");
+      req.strobe.constraint_mode(0);
+      start_item(req);
+        if(i%2 == 0)begin
+          assert(req.randomize with {HWRITE == 1'b1;
+				     HBURST == BURST_OP;
+ 				    foreach (HWSTRB[i]) {
+       					 HWSTRB[i] inside {[0:15]};
+					 HWSTRB[i] dist {0:=5, 15:=5, [1:14]:/90};
+					}
+
+				   });  /////randomize the sequence items and send it to the driver
+          ADDR_L = req.HADDR;
+          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+          req.print();
+          end
+        else begin
+              assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L; 
+                                         HBURST == BURST_OP;});  /////randomize the sequence items and send it to the driver
+         `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+              req.print();
+        end
+        finish_item(req); 
       end
     endtask
 endclass
-               
 
+					////Slave full memory write -> Read
+class ahb_full_mem_wr_rd extends ahb_m_sequence;
+  `uvm_object_utils(ahb_full_mem_wr_rd)
+  
+  function new(string name = "ahb_full_mem_wr_rd");
+    super.new(name);
+  endfunction
+  
+  task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
+      for (int i = 0; i < 1024; i++) begin
+         req = ahb_seq_item  ::type_id::create("req");
+     	 start_item(req);
+     	   	assert(req.randomize with {HWRITE == 1; HADDR == i;
+     	 			   	   			   HBURST == 0;});
+     	    `uvm_info("SEQ", "Write Tx", UVM_NONE);
+            `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+     	    req.print();
+     	 finish_item(req);
+      end
 
-//class ahb_incr_burst extends ahb_m_sequence;
-//  ahb_seq_item req;
-//  `uvm_object_utils(ahb_incr_burst)
-//
-//  bit[ADDR_WIDTH-1 :0] ADDR_L;
-//
-//  function new(string name = "ahb_incr_burst");
-//    super.new(name);
-//  endfunction
-//
-//  task body();
-//    `uvm_info("SEQ", "inside body", UVM_NONE);
-//    for (int i = 0; i<8; i++) begin
-//      `uvm_info("SEQ", $sformatf("inside body I = %0d", i), UVM_NONE);
-//    req = ahb_seq_item::type_id::create("req");
-//    start_item(req);
-//	if(i%2 == 0)begin
-//		if(i == 0) begin
-//			assert(req.randomize with {HWRITE == 1'b1;
-//						   HTRANS inside {NON"SEQ"};});  /////randomize the sequence items and send it to the driver
-//          		ADDR_L = req.HADDR;
-//          		req.print();
-//          	end
-//          	else begin
-//              		assert(req.randomize with {HWRITE == 1'b1;
-//						   HTRANS inside {"SEQ"};});
-//			ADDR_L = req.HADDR;
-//              		req.print();
-//            	end
-//        end
-//        else begin
-//            assert(req.randomize with {HWRITE == 1'b0; HADDR == ADDR_L;
-//                                       HTRANS inside {"SEQ"};});  /////randomize the sequence items and send it to the driver
-//            req.print();
-//	end
-//      finish_item(req); 
-//    end
-//  endtask
-//endclass
+      for (int i = 0; i < NO_OF_TRANS; i++) begin
+         req = ahb_seq_item  ::type_id::create("req");
+     	 start_item(req);
+     	   	assert(req.randomize with {HWRITE == 0; HADDR == i;
+     	 			   	   			   HBURST == 0;});
+     	    `uvm_info("SEQ", "Read Tx", UVM_NONE);
+            `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+     	    req.print();
+     	 finish_item(req);
+      end
+  endtask
+  
+endclass
+
+                               ///////Same address Write Read, WR=1 Address store in queue -> WR=0 used the address stored in queue
+
+class ahb_wr_rd_addr_q extends ahb_m_sequence;
+  `uvm_object_utils(ahb_wr_rd_addr_q)
+
+  bit [ADDR_WIDTH-1:0] addr_q [$];
+  
+  function new(string name = "ahb_wr_rd_addr_q");
+    super.new(name);
+  endfunction
+  
+  task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
+      for (int i = 0; i < NO_OF_TRANS; i++) begin
+         req = ahb_seq_item::type_id::create("req");
+     	 start_item(req);
+     	   	assert(req.randomize with {HWRITE == 1;
+     	 			   	   			   HBURST == 0;});
+			addr_q.push_back(req.HADDR);
+	          `uvm_info("QUEUE_PRINT", $sformatf("Queue contents: %p", addr_q), UVM_LOW)
+     	    `uvm_info("SEQ", "Write Tx", UVM_NONE);
+            `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+     	    req.print();
+     	 finish_item(req);
+      end
+
+      for (int i = 0; i < NO_OF_TRANS; i++) begin
+		 ADDR_L = addr_q.pop_front();
+         req = ahb_seq_item::type_id::create("req");
+     	 start_item(req);
+     	   	assert(req.randomize with {HWRITE == 0; HADDR == ADDR_L;
+     	 			   	   			   HBURST == 0;});
+     	     `uvm_info("SEQ", "Read Tx", UVM_NONE);
+           `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+     	   req.print();
+     	 finish_item(req);
+      end
+  endtask
+  
+endclass

@@ -16,6 +16,7 @@ typedef virtual ahb_if vif;
 `include "../../VIP/Slave/ahb_s_monitor.sv"
 `include "../../VIP/Slave/ahb_s_agent.sv"
 `include "../../Test/Env/ahb_scoreboard.sv"
+`include "../../Test/Env/ahb_coverage.sv"
 `include "../../Test/Env/ahb_env.sv"
 `include "../../Test/ahb_test.sv"
 

@@ -9,7 +9,7 @@ typedef enum bit [2:0] {SINGLE, INCR, WRAP4, INCR4, WRAP8, INCR8, WRAP16, INCR16
 typedef enum bit [2:0] {BIT_8, BIT_16, BIT_32, BIT_64, BIT_128, BIT_256, BIT_512, BIT_1024} transfer_size; //transfer size
 typedef enum bit [1:0] {IDLE, BUSY, NONSEQ, SEQ} transfer_type; //transfer type
 
-class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_sequence_item;
+class ahb_seq_item extends uvm_sequence_item;
   
   ////random items
   rand bit [(ADDR_WIDTH-1):0] HADDR;      ////Address -> ADDRESS_WIDTH-1:0
@@ -24,8 +24,10 @@ class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_seque
   bit [DATA_WIDTH-1:0] HRDATA;            ////Read data stored from slave
   bit HREADYOUT;                          ////Ready signal for inserting the wait states send by slave
   bit HRESP;                              ////Response signal -> "0" for okay and "1" for error send by slave
+
+  bit reset_h=1, reset_s=1;               //Hard reset and soft reset which on reset low monitor send to scoreboard
     
-  `uvm_object_utils(ahb_seq_item #(ADDR_WIDTH, DATA_WIDTH)) ///register ahb_seq_item at factory
+  `uvm_object_utils(ahb_seq_item) ///register ahb_seq_item at factory
   
   function new(string name = "ahb_seq_item");
     super.new(name);
@@ -56,11 +58,23 @@ class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_seque
       );
     end
 
+    foreach (HWSTRB[i]) begin
+      printer.print_field_int(
+        .name($sformatf("HWSTRB[%0d]", i)), 
+        .value(HWSTRB[i]),                  
+        .size($bits(HWSTRB[i])),            
+        .radix(UVM_HEX)                       
+      );
+    end
+
   endfunction
   
   ///////////////////////////Constraints/////////////////////////////
+  constraint write_op {HWRITE dist {1:=50, 0:=50};}
+
+  constraint size_dist {HSIZE dist {0:=25, 1:=25, 2:=50};}
      
-  constraint data_size {HWDATA.size() inside {[1:64]};}    //WData queue size is inside [1:64]
+  constraint data_size {HWDATA.size() inside {[1:32]};}    //WData queue size is inside [1:32]
 
                        // Size <= Data_width of Wdata      
   constraint size_datawidth {DATA_WIDTH == 8 -> HSIZE == 0;
@@ -74,14 +88,14 @@ class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_seque
   
   //// Aligned address boundary according to transfer size
   constraint size_aligned_add_boundary {HSIZE == BIT_16 -> HADDR[0] == 0;         
-                    			HSIZE == BIT_32 -> HADDR[1:0] == 2'b0;
-                   			HSIZE == BIT_64 -> HADDR[2:0] == 3'b0;
-                   			HSIZE == BIT_128 -> HADDR[3:0] == 4'b0;
-                   			HSIZE == BIT_256 -> HADDR[4:0] == 5'b0;
-                   			HSIZE == BIT_512 -> HADDR[5:0] == 6'b0;
-                   			HSIZE == BIT_1024 -> HADDR[6:0] == 7'b0;}
+                    					HSIZE == BIT_32 -> HADDR[1:0] == 2'b0;
+                   						HSIZE == BIT_64 -> HADDR[2:0] == 3'b0;
+                   						HSIZE == BIT_128 -> HADDR[3:0] == 4'b0;
+                   						HSIZE == BIT_256 -> HADDR[4:0] == 5'b0;
+                   						HSIZE == BIT_512 -> HADDR[5:0] == 6'b0;
+                   						HSIZE == BIT_1024 -> HADDR[6:0] == 7'b0;}
   //Write strobe is 0 for read operation
-  constraint write_strobe {if (!HWRITE) {
+  constraint read_strobe {if (!HWRITE) {
                               foreach(HWSTRB[i])
                               HWSTRB[i] == 0;}}
   //write strobe is 0 for transfer type is IDLE or BUSY
@@ -91,12 +105,12 @@ class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_seque
   
   //// Burst length and size of wdata queue depend on the burst operation 
   constraint burst_beat {HBURST == SINGLE -> {burst_length == 1; HWDATA.size() == 1;}
-			 HBURST == INCR -> HWDATA.size() == burst_length;
-			 (HBURST == INCR4) || (HBURST == WRAP4) -> {burst_length == 4; HWDATA.size() == 4;}
+			 			 HBURST == INCR -> HWDATA.size() == burst_length;
+			 			 (HBURST == INCR4) || (HBURST == WRAP4) -> {burst_length == 4; HWDATA.size() == 4;}
                          (HBURST == INCR8) || (HBURST == WRAP8) -> {burst_length == 8; HWDATA.size() == 8;}
                          (HBURST == INCR16) || (HBURST == WRAP16) -> {burst_length == 16; HWDATA.size() == 16;}}
 
-  constraint strb_size {HWSTRB.size() == burst_length;}
+  constraint strb_size {HWSTRB.size() == HWDATA.size();}
 
   //// HWDATA depends on transfer size
   constraint hwdata_hsize { foreach (HWDATA[i]) {
@@ -117,5 +131,10 @@ class ahb_seq_item #(int ADDR_WIDTH = 32, int DATA_WIDTH = 32) extends uvm_seque
 
 //// Address should be in 1kb boundary for burst operation
   constraint ahb_1kb_boundary { HADDR/1024 == ((HADDR + (burst_length * (1 << HSIZE)) - 1) / 1024);}
+  
+ /////if HWRITE=1 strobe is F
+  constraint write_strobe{if (HWRITE){
+			foreach(HWSTRB[i])
+			HWSTRB[i] == 4'b1111;}}
 
 endclass 
