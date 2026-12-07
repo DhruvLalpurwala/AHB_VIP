@@ -93,8 +93,8 @@ class ahb_scoreboard extends uvm_scoreboard;
         else begin
           for (int i = 0; i < (1 << ahb_m_req.HSIZE); i++) begin
              int byte_lane = (ahb_m_req.HADDR + i) % (DATA_WIDTH/8);     
-	     if (ahb_m_req.HWSTRB[0][byte_lane]) begin       // Check write strobe
-         	 sco_mem[ahb_m_req.HADDR + i] = ahb_m_req.HWDATA[0][8*byte_lane +: 8];
+	     	 if (ahb_m_req.HWSTRB[0][byte_lane]) begin       // Check write strobe
+         	 	sco_mem[ahb_m_req.HADDR + i] = ahb_m_req.HWDATA[0][8*byte_lane +: 8];
              end
           end
          	 match_count++;

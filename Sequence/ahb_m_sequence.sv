@@ -304,9 +304,9 @@ class ahb_addr extends ahb_m_sequence ;
       req = ahb_seq_item  ::type_id::create("req");
       repeat(NO_OF_TRANS) begin
       start_item(req);
+      req.ahb_1kb_boundary.constraint_mode(0);
       req.size_aligned_add_boundary.constraint_mode(0);
         	assert(req.randomize with {HADDR inside {32'h0000_0000, 32'h5555_5555, 32'hAAAA_AAAA, 32'hFFFF_FFFF};
-					   HADDR dist {32'h0000_0000 := 25, 32'h5555_5555 := 25, 32'hAAAA_AAAA := 25, 32'hFFFF_FFFF := 25};
 					   !(HBURST inside {INCR});});
         `uvm_info("SEQ", "Sequence Items", UVM_NONE);
 	    req.print();
@@ -377,7 +377,7 @@ class ahb_strb extends ahb_m_sequence;
 
       for (int i = 0; i<NO_OF_TRANS; i++) begin
       req = ahb_seq_item  ::type_id::create("req");
-      req.strobe.constraint_mode(0);
+      req.write_strobe.constraint_mode(0);
       start_item(req);
         if(i%2 == 0)begin
           assert(req.randomize with {HWRITE == 1'b1;
@@ -478,3 +478,39 @@ class ahb_wr_rd_addr_q extends ahb_m_sequence;
   endtask
   
 endclass
+
+
+                                   ////Scoreboard failure
+//class ahb_sco_fail extends ahb_m_sequence;
+//    `uvm_object_utils(ahb_sco_fail)
+// 
+//    function new(string name = "ahb_sco_fail");
+//      super.new(name);
+//    endfunction
+// 
+//    task body();
+//      `uvm_info("SEQ", "inside body", UVM_NONE);
+//
+//      for (int i = 0; i<2; i++) begin
+//      req = ahb_seq_item  ::type_id::create("req");
+//      start_item(req);
+//        if(i%2 == 0)begin
+//      	  req.size_aligned_add_boundary.constraint_mode(0);
+//          req.ahb_1kb_boundary.constraint_mode(0);
+//          assert(req.randomize with {HWRITE == 1'b1; HADDR == 32'hFFFF_FFFF;
+//				     HBURST == 0; HSIZE == 2;});  /////randomize the sequence items and send it to the driver
+//          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+//          req.print();
+//          end
+//        else begin
+//      	  req.size_aligned_add_boundary.constraint_mode(0);
+//      	  //req.ahb_1kb_boundary.constraint_mode(0);
+//          assert(req.randomize with {HWRITE == 1'b0; HADDR == 32'hFFFF_FFFF; 
+//                                         HBURST == 0; HSIZE == 2;});
+//          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
+//          req.print();
+//        end
+//        finish_item(req); 
+//      end
+//    endtask
+//endclass

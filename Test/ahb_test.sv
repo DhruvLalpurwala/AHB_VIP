@@ -76,39 +76,58 @@ class ahb_test extends uvm_test;
 endclass
 
                      //////Error injecting
-//class error_inject extends ahb_test;
-//  `uvm_component_utils(error_inject)
-//
-//  function new(string name = "error_inject",uvm_component parent = null);
-//    super.new(name, parent);
-//  endfunction
-//
-// 
-//  virtual function void build_phase(uvm_phase phase);
-//    super.build_phase(phase);
-//    
-//	endfunction
-//
-//  task run_phase(uvm_phase phase);
-//    phase.raise_objection(this);
-//    seq = ahb_m_sequence::type_id::create("seq");
-//    
-//	seq.start(e.m_agnt.m_seqr);
-//	do begin
-//  		@(posedge vif.HCLK);
-//	end while (!(vif.HTRANS inside {NONSEQ, SEQ}));
-//	repeat (2) begin
-//		@(posedge vif.HCLK);
-//	end
-//	force vif.HRDATA = 32'h5555_5555;
-//	@(posedge vif.HCLK);
-//	release vif.HRDATA;
-//
-//    phase.get_objection().set_drain_time(this, 200ps);
-//    phase.drop_objection(this);
-//
-//  endtask
-//endclass
+class error_inject extends ahb_test;
+  `uvm_component_utils(error_inject)
+
+  ahb_err_demoter err_demot;
+
+  function new(string name = "error_inject",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+ 
+  virtual function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+		err_demot = ahb_err_demoter::type_id::create("err_demot");  
+    	uvm_report_cb::add(null, err_demot);
+	endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+    seq = ahb_m_sequence::type_id::create("seq");
+
+	fork
+    	begin 
+			seq.start(e.m_agnt.m_seqr);
+		end
+
+		begin
+			do begin
+			  @(posedge vif.HCLK);
+			end while (!(vif.HRESETn == 1'b1 && (vif.HTRANS inside {2'b10, 2'b11}) && vif.HWRITE == 1'b0));
+			 
+			@(posedge vif.HCLK);
+
+			if (!uvm_hdl_force("vif.HRDATA", 32'h5555_5555)) begin
+			  `uvm_error("READ_FORCE", "Failed to force HRDATA")
+			end
+
+			repeat (3) begin 
+			@(posedge vif.HCLK);
+			end
+			
+			if (!uvm_hdl_release("vif.HRDATA")) begin
+			  `uvm_error("READ_FORCE", "Failed to release HRDATA")
+			end
+		end
+	join
+
+
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+
+  endtask
+endclass
 
 
 

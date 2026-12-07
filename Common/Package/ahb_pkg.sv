@@ -18,6 +18,7 @@ typedef virtual ahb_if vif;
 `include "../../Test/Env/ahb_scoreboard.sv"
 `include "../../Test/Env/ahb_coverage.sv"
 `include "../../Test/Env/ahb_env.sv"
+`include "../../Test/ahb_report_catcher.sv"
 `include "../../Test/ahb_test.sv"
 
 endpackage
