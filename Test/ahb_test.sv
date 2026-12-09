@@ -30,7 +30,7 @@ class ahb_test extends uvm_test;
 	end
   endfunction
 
-  function void end_of_elaboration_phase(uvm_phase phase);
+  virtual function void end_of_elaboration_phase(uvm_phase phase);
     super.end_of_elaboration_phase(phase);
     if (mem_file_path != "") begin            //if file is there
       $readmemh(mem_file_path, temp_fixed_mem);  //read memory file and copy to temp memory
@@ -40,10 +40,9 @@ class ahb_test extends uvm_test;
          e.scob.sco_mem[i] = temp_fixed_mem[i];     //copy temp memory data to scoreboard ref memory
        end
     end
-
   endfunction
   
-  task run_phase(uvm_phase phase);
+  virtual task run_phase(uvm_phase phase);
     //uvm_objection  l_obj = phase.get_objection();
     phase.raise_objection(this);
     //l_obj.display_objections();
@@ -75,22 +74,22 @@ class ahb_test extends uvm_test;
 
 endclass
 
-                     //////Error injecting
-class error_inject extends ahb_test;
-  `uvm_component_utils(error_inject)
+                     //////Error injecting using force and release for scoreboard fail
+class error_inject_fr extends ahb_test;
+  `uvm_component_utils(error_inject_fr)
 
   ahb_err_demoter err_demot;
 
-  function new(string name = "error_inject",uvm_component parent = null);
+  function new(string name = "error_inject_fr",uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
  
-  virtual function void build_phase(uvm_phase phase);
+  function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 		err_demot = ahb_err_demoter::type_id::create("err_demot");  
     	uvm_report_cb::add(null, err_demot);
-	endfunction
+  endfunction
 
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
@@ -129,5 +128,71 @@ class error_inject extends ahb_test;
   endtask
 endclass
 
+                                   //////Error inject using callbacks for scoreboard fail
+class error_inject_cb extends ahb_test;
+  `uvm_component_utils(error_inject_cb)
+
+  ahb_err_demoter err_demot;
+  corrupt_hrdata crr_cb;
+
+  function new(string name = "error_inject_cb",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+ 
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+		err_demot = ahb_err_demoter::type_id::create("err_demot");  
+    	uvm_report_cb::add(null, err_demot);
+  endfunction
+
+  function void end_of_elaboration_phase(uvm_phase phase);
+    super.end_of_elaboration_phase(phase);
+		crr_cb = corrupt_hrdata::type_id::create("crr_cb");
+		uvm_callbacks#(ahb_s_monitor, monitor_cb)::add(e.s_agnt.s_mon, crr_cb);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+    seq = ahb_m_sequence::type_id::create("seq");
+	seq.start(e.m_agnt.m_seqr);
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+
+  endtask
+endclass
 
 
+                                   //////Burst fail using callbacks
+class error_burst extends ahb_test;
+  `uvm_component_utils(error_burst)
+
+  ahb_err_demoter err_demot;
+  invalid_burst err_burst;
+
+  function new(string name = "error_burst",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+ 
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+		err_demot = ahb_err_demoter::type_id::create("err_demot");  
+    	uvm_report_cb::add(null, err_demot);
+  endfunction
+
+  function void end_of_elaboration_phase(uvm_phase phase);
+    super.end_of_elaboration_phase(phase);
+		err_burst = invalid_burst::type_id::create("err_burst");
+		uvm_callbacks#(ahb_m_driver, driver_cb)::add(e.m_agnt.m_drv, err_burst);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+    seq = ahb_m_sequence::type_id::create("seq");
+	seq.start(e.m_agnt.m_seqr);
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+
+  endtask
+endclass

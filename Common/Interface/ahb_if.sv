@@ -135,17 +135,13 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
   endproperty
     addr_aligned: assert property (aligned_addr)
          else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not aligned with HSIZE at time %0t",$time));
- 
 
- // property incr_burst;   
- // @(posedge HCLK) disable iff (!HRESETn)
- //       (HREADYOUT && HTRANS inside {NONSEQ, SEQ} && HBURST inside {INCR, INCR4, INCR8, INCR16}) |=> 
- //       		(HADDR == $past(HADDR) + (1 << $past(HSIZE)));
- // endproperty
- //   burst_transfer: assert property(incr_burst)
- //        else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not incremented in burst transfer Prev HADDR: 0x%0h, Curr HADDR: 0x%0h at time %0t",$past(HADDR),HADDR,$time));
-
+  property incr_burst;   
+  @(posedge HCLK) disable iff (!HRESETn)
+        (HREADYOUT && HTRANS inside {NONSEQ, SEQ} && HBURST inside {INCR, INCR4, INCR8, INCR16}) |=> 
+        		(HADDR == $past(HADDR) + (1 << $past(HSIZE)));
+  endproperty
+    burst_transfer: assert property(incr_burst)
+         else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not incremented in burst transfer Prev HADDR: 0x%0h, Curr HADDR: 0x%0h at time %0t",$past(HADDR),HADDR,$time));
 
 endinterface
-
-

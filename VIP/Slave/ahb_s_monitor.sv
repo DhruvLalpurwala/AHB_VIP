@@ -5,13 +5,28 @@
   //// and broadcast via analysis port
   /////////////////////////////////////////////////////
 
+
 `define MON_IF_S vif.ahb_s_monitor_cb
+
+////Callback for error inject
+class monitor_cb extends uvm_callback;
+	`uvm_object_utils(monitor_cb)
+
+	function new(string name = "monitor_cb");
+		super.new(name);
+	endfunction
+
+	virtual function void post_sample (ahb_seq_item tr);
+	endfunction
+endclass
 
 class ahb_s_monitor extends uvm_monitor;
   `uvm_component_utils(ahb_s_monitor)
   
   virtual ahb_if vif;        //interface handle
   semaphore done = new(0); //semaphore for handling the pipeline
+
+  `uvm_register_cb(ahb_s_monitor, monitor_cb)
 
   uvm_analysis_port #(ahb_seq_item) ahb_s_item_port;    //analysis port for broadcasting
   ahb_seq_item  data_q [$], addr_q [$];                  //queue for storing the pipelined address and data which helps to sync
@@ -101,8 +116,8 @@ class ahb_s_monitor extends uvm_monitor;
              mon_item.HSIZE = temp_addr_item.HSIZE;
              mon_item.HBURST = temp_addr_item.HBURST;
              mon_item.HWSTRB = temp_data_item.HWSTRB;
-	     mon_item.HREADYOUT = temp_data_item.HREADYOUT;
-	     mon_item.HRESP = temp_data_item.HRESP;
+	         mon_item.HREADYOUT = temp_data_item.HREADYOUT;
+	         mon_item.HRESP = temp_data_item.HRESP;
           if(temp_addr_item.HWRITE) begin   //HWRITE == 1
              mon_item.HWDATA = temp_data_item.HWDATA;
              `uvm_info("S_MON_WRITE", $sformatf("WData = %0p", temp_data_item.HWDATA), UVM_NONE);
@@ -112,6 +127,9 @@ class ahb_s_monitor extends uvm_monitor;
              `uvm_info("S_MON_READ", $sformatf("RData = %0p", temp_data_item.HRDATA), UVM_NONE);
           end
              `uvm_info("S_MON_SAMPLE", $sformatf("Addr = %0p, WData = %0p", temp_addr_item.HADDR, temp_data_item.HWDATA), UVM_NONE);
+
+			 `uvm_do_callbacks(ahb_s_monitor, monitor_cb, post_sample(mon_item))
+
              ahb_s_item_port.write(mon_item);     //write the mon_item to analysis port
              `uvm_info("S_MON", "Write Done", UVM_NONE);
      end
@@ -130,4 +148,19 @@ class ahb_s_monitor extends uvm_monitor;
 		ahb_s_item_port.write(reset_item);  //write reset item
   endtask
 
+endclass
+
+////Error inject
+class corrupt_hrdata extends monitor_cb;
+	`uvm_object_utils(corrupt_hrdata)
+
+	function new(string name = "corrupt_hrdata");
+		super.new(name);
+	endfunction
+
+	virtual function void post_sample(ahb_seq_item tr);
+		if(!tr.HWRITE) begin
+			tr.HRDATA = 32'h5555_5555;
+		end
+	endfunction
 endclass

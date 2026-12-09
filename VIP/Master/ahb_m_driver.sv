@@ -7,8 +7,23 @@
 
 `define DRIVE_IF_M vif.ahb_m_driver_cb //define clocking block 
 
+///////       Callback for violating burst
+class driver_cb extends uvm_callback;
+	`uvm_object_utils(driver_cb)
+
+	function new(string name = "driver_cb");
+		super.new(name);
+	endfunction
+
+	virtual function void pre_drive(ahb_seq_item tr);
+	endfunction
+endclass
+
+
 class ahb_m_driver extends uvm_driver#(ahb_seq_item);
-  `uvm_component_utils(ahb_m_driver )
+  `uvm_component_utils(ahb_m_driver)
+
+  `uvm_register_cb(ahb_m_driver, driver_cb)
   
   virtual ahb_if vif;    //interface handle
   semaphore done = new(0); //semaphore for handling the pipeline
@@ -96,11 +111,12 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
                        //Burst is INCR, INCR4, INCR8, INCR16
    	  	   else if (req.HBURST == INCR || req.HBURST == INCR4 || req.HBURST == INCR8 || req.HBURST == INCR16) begin 
    	  	   	for(i=0; i < req.burst_length; i++) begin  //according burst length the loop increments for driving the beats acc. to incr, incr4, incr8, incr16
-
+			
    	  	   	@(`DRIVE_IF_M);                            //change in clocking block
    	  	   	`uvm_info(get_type_name, $sformatf("I = %0d", i), UVM_LOW);
 
    	  	    wait_state();
+			//`uvm_do_callbacks(ahb_m_driver, driver_cb, pre_drive(req))
 
 			//Drive req of address and control signals to interface
    	  	   	   `DRIVE_IF_M.HTRANS <= (i == 0)? NONSEQ : SEQ;  //First beat transfer type should be NONSEQ and then SEQ
@@ -111,6 +127,9 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
    	  	   	   `uvm_info("MASTER_DRIVER", $sformatf("Address = %0h , write = %0b", current_addr, req.HWRITE), UVM_NONE)
    	  	   	   
    	  	   	   current_addr = current_addr + (1 << req.HSIZE);    //HADDR[i] = HADDR[i-1] + HSIZE
+
+			   `uvm_do_callbacks(ahb_m_driver, driver_cb, pre_drive(req))
+
    	  	   	   done.put(1);  //Once signal drives at interface, semphone put a key so that driver get the key and this two phase work as pipeline
 
    	  	   	end
@@ -149,9 +168,7 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
    	 end
    	 else begin              //if next req is not available
    	    @(`DRIVE_IF_M);      //change in clocking block
-        while (!`DRIVE_IF_M.HREADYOUT) begin   //Hreadyout is 0 -> insert the wait cycles
-   	  	  @(`DRIVE_IF_M);
-   	    end
+        wait_state();
    	    `DRIVE_IF_M.HTRANS <= IDLE;    //Transfer type is IDLE
    	 end
     end
@@ -199,6 +216,9 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
   	while (!`DRIVE_IF_M.HREADYOUT) begin     //Hreadyout is 0 -> insert the wait cycles
    	  	@(`DRIVE_IF_M);
    	end
+    if (`DRIVE_IF_M.HRESP == 1'b1) begin
+        `uvm_error("AHB_MASTER_DRIVER","ERROR response received from slave")
+    end
   endtask
 
   task reset_low();    //RESET is low
@@ -216,4 +236,17 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
     upper_boundary = 0;
   endtask
 
+endclass
+
+//////Invalid burst transfer
+class invalid_burst extends driver_cb;
+	`uvm_object_utils(invalid_burst)
+
+	function new(string name = "invalid_burst");
+		super.new(name);
+	endfunction
+
+	virtual function void pre_drive(ahb_seq_item tr);
+		tr.HSIZE = BIT_16;
+	endfunction
 endclass

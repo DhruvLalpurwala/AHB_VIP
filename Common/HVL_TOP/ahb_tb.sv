@@ -1,5 +1,6 @@
 import ahb_pkg::*;
 import uvm_pkg::*;
+`include "uvm_macros.svh"
 `include "../Interface/ahb_if.sv"
 
 module tb;
@@ -16,9 +17,8 @@ module tb;
   end
 
   initial begin
-      if ($value$plusargs("RESET_INSERT=%b", RESET)) begin                //Plusarg for reset
-        `uvm_info("SEQ", $sformatf("Found RESET: %0b", RESET), UVM_NONE)
-      end
+      if ($value$plusargs("RESET_INSERT=%b", RESET))               //Plusarg for reset
+
 	  if (RESET) begin
             int reset_delay;
             int reset_duration;
@@ -45,10 +45,10 @@ module tb;
   initial begin
     uvm_config_db#(virtual ahb_if)::set(null, "*", "vif", vif);
     $dumpfile("dump.vcd"); 
-    $dumpvars;
+    $dumpvars();
   end
   
   initial begin
-    run_test("ahb_test");
+    run_test();
   end
 endmodule

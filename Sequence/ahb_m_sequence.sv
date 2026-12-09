@@ -504,7 +504,7 @@ endclass
 //          end
 //        else begin
 //      	  req.size_aligned_add_boundary.constraint_mode(0);
-//      	  //req.ahb_1kb_boundary.constraint_mode(0);
+//      	  req.ahb_1kb_boundary.constraint_mode(0);
 //          assert(req.randomize with {HWRITE == 1'b0; HADDR == 32'hFFFF_FFFF; 
 //                                         HBURST == 0; HSIZE == 2;});
 //          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
