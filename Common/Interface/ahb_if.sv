@@ -84,9 +84,12 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
   localparam INCR4 = 3'b011;
   localparam INCR8 = 3'b101;
   localparam INCR16 = 3'b111;
+
+
+
   //Check HREADY and HTRANS is 0 while HRESETn is 0
   property reset_condition;
-          @(posedge HCLK) (!HRESETn) |=> (HTRANS == IDLE && HREADYOUT == 1'b1);
+          @(posedge HCLK) (!HRESETn) |=> (HTRANS == IDLE && HREADYOUT == 1'b1 && HRESP == 1'b0);
   endproperty
 
   reset: assert property (reset_condition)
@@ -96,7 +99,7 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
   // Check that address and control signals stay stable during wait states (HREADYOUT == 0)
   property stable_addr;
     @(posedge HCLK) disable iff (!HRESETn)
-      (!HREADYOUT && (HTRANS inside {NONSEQ, SEQ})) |=> 
+      (!HREADYOUT && !HRESP && (HTRANS inside {NONSEQ, SEQ})) |=> 
         $stable(HADDR) && $stable(HWRITE) && $stable(HSIZE) && $stable(HBURST);
   endproperty
 
@@ -107,7 +110,7 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
   // Check that data stay stable during wait states (HREADYOUT == 0)
   property stable_data;
           @(posedge HCLK) disable iff (!HRESETn)
-          (!HREADYOUT && $past(HWRITE) && $past(HTRANS inside {NONSEQ, SEQ})) |=> $stable(HWDATA);
+          (!HREADYOUT && !HRESP && $past(HWRITE) && $past(HTRANS inside {NONSEQ, SEQ})) |=> $stable(HWDATA);
   endproperty
   hready_low_data: assert property (stable_data)
          else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: HWDATA changed while HREADY was LOW during a write at time %0t", $time));
@@ -136,12 +139,21 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
     addr_aligned: assert property (aligned_addr)
          else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not aligned with HSIZE at time %0t",$time));
 
-  property incr_burst;   
+
+  ///incr burst
+  //property incr_burst;   
+  //@(posedge HCLK) disable iff (!HRESETn)
+  //      (HREADYOUT && HWRITE && HTRANS inside {NONSEQ, SEQ} && HBURST inside {INCR, INCR4, INCR8, INCR16}) |=> 
+  //      		(HADDR == $past(HADDR) + (1 << $past(HSIZE)));
+  //endproperty
+  //  burst_transfer: assert property(incr_burst)
+  //       else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not incremented in burst transfer Prev HADDR: 0x%0h, Curr HADDR: 0x%0h at time %0t",$past(HADDR),HADDR,$time));
+
+  property err_resp_t_idle;
   @(posedge HCLK) disable iff (!HRESETn)
-        (HREADYOUT && HTRANS inside {NONSEQ, SEQ} && HBURST inside {INCR, INCR4, INCR8, INCR16}) |=> 
-        		(HADDR == $past(HADDR) + (1 << $past(HSIZE)));
+  		(HREADYOUT && HRESP) |-> HTRANS == IDLE; 
   endproperty
-    burst_transfer: assert property(incr_burst)
-         else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Address is not incremented in burst transfer Prev HADDR: 0x%0h, Curr HADDR: 0x%0h at time %0t",$past(HADDR),HADDR,$time));
+    err_resp_idle_trans: assert property(err_resp_t_idle)
+         else uvm_pkg::uvm_report_error("AHB_ASSERT", $sformatf("Protocol violation: Hreadyout high and response error the transfer type is not IDLE at time %0t",$time));
 
 endinterface

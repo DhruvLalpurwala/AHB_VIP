@@ -14,7 +14,7 @@ class ahb_test extends uvm_test;
     super.new(name, parent);
   endfunction
   
-  virtual function void build_phase(uvm_phase phase);
+  function void build_phase(uvm_phase phase);
     super.build_phase(phase);
     e = ahb_env::type_id::create("e",this);
     
@@ -30,7 +30,7 @@ class ahb_test extends uvm_test;
 	end
   endfunction
 
-  virtual function void end_of_elaboration_phase(uvm_phase phase);
+  function void end_of_elaboration_phase(uvm_phase phase);
     super.end_of_elaboration_phase(phase);
     if (mem_file_path != "") begin            //if file is there
       $readmemh(mem_file_path, temp_fixed_mem);  //read memory file and copy to temp memory
@@ -42,34 +42,18 @@ class ahb_test extends uvm_test;
     end
   endfunction
   
-  virtual task run_phase(uvm_phase phase);
-    //uvm_objection  l_obj = phase.get_objection();
+  task run_phase(uvm_phase phase);
     phase.raise_objection(this);
-    //l_obj.display_objections();
 
  	if (disable_assertions) begin
   		 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
-    	 `uvm_info("ASSERTION", "AHB assertions disabled", UVM_MEDIUM)
+    	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
   	end
-
-	forever begin
-		seq = ahb_m_sequence::type_id::create("seq");  
-    fork
-		begin
-        	seq.start(e.m_agnt.m_seqr);         //Seq start
-		end
-		begin
-			@(negedge vif.HRESETn or negedge vif.HRESETns);   //Both Reset low
-			seq.kill();     //Sequence kill
-		end
-    join_any
-	disable fork;
-		if(vif.HRESETn && vif.HRESETns) break;     //if both reset high the forever breaks
-	end
-
+  	seq = ahb_m_sequence::type_id::create("seq"); 
+    seq.start(e.m_agnt.m_seqr);         //seq start
+	
     phase.get_objection().set_drain_time(this, 200ps);
     phase.drop_objection(this);
-    //l_obj.display_objections();
   endtask
 
 endclass
@@ -195,4 +179,118 @@ class error_burst extends ahb_test;
     phase.drop_objection(this);
 
   endtask
+endclass
+
+
+								///////Dynamic reset test
+class reset_test extends ahb_test;
+  `uvm_component_utils(reset_test)
+
+  function new(string name = "reset_test",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+
+	forever begin
+		seq = ahb_m_sequence::type_id::create("seq");  
+    fork
+		begin
+        	seq.start(e.m_agnt.m_seqr);         //Seq start
+		end
+		begin
+			@(negedge vif.HRESETn or negedge vif.HRESETns);   //Both Reset low
+			seq.kill();     //Sequence kill
+		end
+    join_any
+	disable fork;
+		if(vif.HRESETn && vif.HRESETns) break;     //if both reset high the forever breaks
+	end
+
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+  endtask
+
+endclass
+
+                                ////Task based write and read
+class wr_rd_test extends ahb_test;
+  `uvm_component_utils(wr_rd_test)
+
+  bit[ADDR_WIDTH-1:0] l_addr;
+  bit [DATA_WIDTH-1:0] data_q[$];  
+  bit [2:0] burst;
+  bit [2:0] size;
+
+  int num_trans;
+
+  function new(string name = "wr_rd_test",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+
+	for (int j = 0; j < 10; j++) begin
+
+		burst = $urandom_range(0, 7);
+    	size = $urandom_range(0, 2);
+    	l_addr = $urandom_range(32'h1000, 32'h2000);
+
+    	case (burst)
+
+    	  3'b000: num_trans = 1;   // SINGLE
+    	  3'b001: num_trans = 32;   // INCR)
+    	  3'b010: num_trans = 4;   // WRAP4
+    	  3'b011: num_trans = 4;   // INCR4
+    	  3'b100: num_trans = 8;   // WRAP8
+    	  3'b101: num_trans = 8;   // INCR8
+    	  3'b110: num_trans = 16;  // WRAP16
+    	  3'b111: num_trans = 16;  // INCR16
+
+    	endcase
+
+    	data_q.delete();
+
+    	for (int i = 0; i < num_trans; i++) begin
+    	  data_q.push_back($urandom);
+    	end
+		write(l_addr, data_q, 0, 2);
+		read (l_addr, {}, 0, 2);
+
+	end
+	
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+  endtask
+
+  task write (input bit[ADDR_WIDTH-1:0] addr, input bit[DATA_WIDTH-1:0] wdata [$],input bit[2:0] size, input bit[2:0] burst);
+  	seq = ahb_m_sequence::type_id::create("seq"); 
+	seq.write = 1;
+	seq.addr = addr;
+	seq.wdata = wdata;
+	seq.size = size;
+	seq.burst = burst;
+    seq.start(e.m_agnt.m_seqr);         //seq start
+  endtask
+
+  task read (input bit[ADDR_WIDTH-1:0] addr, input bit[DATA_WIDTH-1:0] wdata [$], input bit[2:0] size, input bit[2:0] burst);
+  	seq = ahb_m_sequence::type_id::create("seq"); 
+	seq.write = 0;
+	seq.addr = addr;
+	seq.wdata = wdata;
+	seq.size = size;
+	seq.burst = burst;
+    seq.start(e.m_agnt.m_seqr);         //seq start
+  endtask
+
 endclass

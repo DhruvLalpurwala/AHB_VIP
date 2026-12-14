@@ -71,16 +71,25 @@ class ahb_m_monitor extends uvm_monitor;
     ahb_seq_item data_item;   //data reconstruction
     forever begin
         done.get(1);    //get a key, data phase starts
-        @(`MON_IF_M);   //change in clocking blocks
-        data_item = ahb_seq_item:: type_id ::create("data_item"); //data_item create
-             data_item.HWDATA.push_back(`MON_IF_M.HWDATA); //assign hwdata from interface to data item
-             //`uvm_info("Master Mon Write", $sformatf("WData = %0h", `MON_IF_M.HWDATA), UVM_NONE);
-             data_item.HRDATA = `MON_IF_M.HRDATA;    //assign hrdata from interface to data item
-            // `uvm_info("Master Mon Read", $sformatf("RData = %0h", `MON_IF_M.HRDATA), UVM_NONE);
-             data_item.HWSTRB.push_back(`MON_IF_M.HWSTRB);
-	         data_item.HREADYOUT = `MON_IF_M.HREADYOUT;
-	         data_item.HRESP = `MON_IF_M.HRESP;
-	     data_q.push_back(data_item);       //push the data_item in data_queue
+		data_item = ahb_seq_item::type_id::create("data_item");
+        //@(`MON_IF_M);   //change in clocking blocks
+    do begin
+      @(`MON_IF_M);
+
+      // Check for Cycle 1 of ERROR response (or any wait state)
+      if (`MON_IF_M.HRESP == 1'b1 && `MON_IF_M.HREADYOUT == 1'b0) begin
+        `uvm_info("M_MON_ERR", "ERROR Cycle 1 detected: HRESP=1, HREADYOUT=0", UVM_NONE)
+      end
+
+    end while (`MON_IF_M.HREADYOUT == 1'b0); // Stay in data phase if slave is not ready
+
+    	data_item.HWDATA.push_back(`MON_IF_M.HWDATA);	//assign hwdata from interface to data item
+    	data_item.HRDATA    = `MON_IF_M.HRDATA;			//assign hrdata from interface to data item
+    	data_item.HWSTRB.push_back(`MON_IF_M.HWSTRB);
+    	data_item.HREADYOUT = `MON_IF_M.HREADYOUT; 
+    	data_item.HRESP     = `MON_IF_M.HRESP;     
+
+    	data_q.push_back(data_item);				//push the data_item in data_queue
     end
   endtask
 
@@ -127,7 +136,8 @@ class ahb_m_monitor extends uvm_monitor;
     data_q.delete();
     reset_item = ahb_seq_item :: type_id ::create("reset_item");    //reset_item create
 		reset_item.reset_h = 0;  //reset low -> hard reset is 0
-		reset_item.reset_s =0;   //reset low -> soft reset is 0
+		reset_item.reset_s = 0;   //reset low -> soft reset is 0
+		reset_item.HREADYOUT = 1; 
 		ahb_m_item_port.write(reset_item); //write reset item
   endtask
 

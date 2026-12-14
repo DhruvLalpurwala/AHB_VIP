@@ -100,11 +100,11 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
 
 			//Drive req of Address and control signals to interface
    	  	   	`DRIVE_IF_M.HBURST <= req.HBURST;
-   	  	   	`DRIVE_IF_M.HTRANS <= NONSEQ;
+   	  	   	//`DRIVE_IF_M.HTRANS <= NONSEQ;
    	  	   	`DRIVE_IF_M.HWRITE <= req.HWRITE;
    	  	    `DRIVE_IF_M.HADDR <= req.HADDR;
    	  	   	`DRIVE_IF_M.HSIZE <= req.HSIZE;
-   	  	   	`uvm_info("MASTER_DRIVER" , $sformatf("Address = %0h , write = %0b", current_addr, req.HWRITE), UVM_NONE)
+   	  	   	`uvm_info("MASTER_DRIVER" , $sformatf("address = %0h , write = %0b", current_addr, req.HWRITE), UVM_NONE)
    	  	   	done.put(1);   //Once signal drives at interface, semphone put a key so that driver get the key and this two phase work as pipeline
    	  	   end
 
@@ -213,12 +213,18 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
   endtask
 
   task wait_state();
-  	while (!`DRIVE_IF_M.HREADYOUT) begin     //Hreadyout is 0 -> insert the wait cycles
+  	while (!`DRIVE_IF_M.HREADYOUT && !`DRIVE_IF_M.HRESP) begin     //Hreadyout is 0 -> insert the wait cycles
    	  	@(`DRIVE_IF_M);
    	end
-    if (`DRIVE_IF_M.HRESP == 1'b1) begin
-        `uvm_error("AHB_MASTER_DRIVER","ERROR response received from slave")
+    if (`DRIVE_IF_M.HRESP == 1'b1 && `DRIVE_IF_M.HREADYOUT == 1'b0) begin
+        `uvm_info("AHB_MASTER_DRIVER","ERROR response received from slave", UVM_NONE)
+		//@(`DRIVE_IF_M);
+		`DRIVE_IF_M.HTRANS <= IDLE;
+		//@(`DRIVE_IF_M);
     end
+	else begin
+		`DRIVE_IF_M.HTRANS <= NONSEQ;
+	end
   endtask
 
   task reset_low();    //RESET is low

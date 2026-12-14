@@ -14,6 +14,12 @@ class ahb_m_sequence extends uvm_sequence#(ahb_seq_item);
     bit WRITE;
     bit[ADDR_WIDTH-1 :0] ADDR_L;
 
+	bit [ADDR_WIDTH-1:0] addr;
+	bit [DATA_WIDTH-1:0] wdata[$];
+	bit [2:0] size;
+	bit write;
+	bit [2:0] burst;
+
     function new(string name = "ahb_m_sequence");
       super.new(name);
       if ($value$plusargs("NO_OF_TRANS=%d", NO_OF_TRANS)) begin
@@ -514,3 +520,63 @@ endclass
 //      end
 //    endtask
 //endclass
+
+
+								/////Invalid Address
+class ahb_invalid_addr extends ahb_m_sequence ;
+    `uvm_object_utils(ahb_invalid_addr)
+
+    function new(string name = "ahb_invalid_addr");
+      super.new(name);
+    endfunction
+ 
+    task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
+      req = ahb_seq_item::type_id::create("req");
+      for(int i = 0; i < NO_OF_TRANS; i++) begin 
+      start_item(req);
+	  if (i == 5) begin
+      		req.size_aligned_add_boundary.constraint_mode(0);
+        	assert(req.randomize with {HADDR == 32'h5555_FFFF;
+					   				   HBURST == 0; HWRITE == 1;});
+        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+	    req.print();
+	  end
+	  else begin
+      		req.size_aligned_add_boundary.constraint_mode(0);
+        	assert(req.randomize with {HBURST == 0; HWRITE == 1;});
+        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+		req.print();
+	  end
+      finish_item(req);
+      end
+    endtask
+endclass
+
+
+										///Wrtie and read task from test
+class ahb_task_test extends ahb_m_sequence ;
+    `uvm_object_utils(ahb_task_test)
+
+	//bit [ADDR_WIDTH-1:0] addr;
+	//bit [DATA_WIDTH-1:0] wdata;
+	//bit [2:0] size;
+	//bit write;
+
+    function new(string name = "ahb_task_test");
+      super.new(name);
+    endfunction
+ 
+    task body();
+      `uvm_info("SEQ", "inside body", UVM_NONE);
+      req = ahb_seq_item::type_id::create("req");
+      start_item(req);
+        	assert(req.randomize with {HADDR == addr; HSIZE == size; 
+									   foreach(HWDATA[i]){
+									   HWDATA[i] == wdata[i]}; HWRITE == write;
+									   HBURST == burst;});
+        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+	    req.print();
+      finish_item(req);
+    endtask
+endclass

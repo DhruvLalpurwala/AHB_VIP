@@ -92,9 +92,8 @@ class ahb_scoreboard extends uvm_scoreboard;
         end
         else begin
           for (int i = 0; i < (1 << ahb_m_req.HSIZE); i++) begin
-             int byte_lane = (ahb_m_req.HADDR + i) % (DATA_WIDTH/8);     
-	     	 if (ahb_m_req.HWSTRB[0][byte_lane]) begin       // Check write strobe
-         	 	sco_mem[ahb_m_req.HADDR + i] = ahb_m_req.HWDATA[0][8*byte_lane +: 8];
+	     	 if (ahb_m_req.HWSTRB[0][i]) begin       // Check write strobe
+         	 	sco_mem[ahb_m_req.HADDR + i] = ahb_m_req.HWDATA[0][8*i +: 8];
              end
           end
          	 match_count++;
@@ -107,14 +106,13 @@ class ahb_scoreboard extends uvm_scoreboard;
         //if(sco_mem.exists(ahb_m_req.HADDR)) begin
           for (int i = 0; i < (1 << ahb_m_req.HSIZE); i++) begin
            if(sco_mem.exists(ahb_m_req.HADDR+i)) begin    //address exists in scoreboard memory?
-                 int byte_lane = (ahb_m_req.HADDR + i) % (DATA_WIDTH/8);   
-            if (sco_mem[ahb_m_req.HADDR + i] === ahb_s_req.HRDATA[8*byte_lane +: 8]) begin
+            if (sco_mem[ahb_m_req.HADDR + i] === ahb_s_req.HRDATA[8*i +: 8]) begin
               match_count++;
-              `uvm_info("SCB_READ", $sformatf("READ MATCH: ADDR=%0h EXPECTED=%0h ACTUAL=%0h", ahb_m_req.HADDR+i, sco_mem[ahb_m_req.HADDR+i], ahb_s_req.HRDATA[8*byte_lane +: 8]), UVM_MEDIUM)
+              `uvm_info("SCB_READ", $sformatf("READ MATCH: ADDR=%0h EXPECTED=%0h ACTUAL=%0h", ahb_m_req.HADDR+i, sco_mem[ahb_m_req.HADDR+i], ahb_s_req.HRDATA[8*i +: 8]), UVM_MEDIUM)
             end
             else begin
               mismatch_count++;
-              `uvm_info("SCB_READ", $sformatf("READ MISMATCH: ADDR=%0h EXPECTED=%0h ACTUAL=%0h", ahb_m_req.HADDR+i, sco_mem[ahb_m_req.HADDR+i], ahb_s_req.HRDATA[8*byte_lane +: 8]), UVM_MEDIUM)
+              `uvm_info("SCB_READ", $sformatf("READ MISMATCH: ADDR=%0h EXPECTED=%0h ACTUAL=%0h", ahb_m_req.HADDR+i, sco_mem[ahb_m_req.HADDR+i], ahb_s_req.HRDATA[8*i +: 8]), UVM_MEDIUM)
             end
            end
           end
