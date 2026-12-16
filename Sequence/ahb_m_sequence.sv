@@ -288,7 +288,7 @@ class ahb_stress_test extends ahb_m_sequence ;
       repeat(NO_OF_TRANS) begin
       req = ahb_seq_item ::type_id::create("req");
       start_item(req);
-        	assert(req.randomize);
+          assert(req.randomize);
           `uvm_info("SEQ", "Sequence Items", UVM_NONE);
 	       req.print();
       finish_item(req);
@@ -307,8 +307,8 @@ class ahb_addr extends ahb_m_sequence ;
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item  ::type_id::create("req");
       repeat(NO_OF_TRANS) begin
+      req = ahb_seq_item  ::type_id::create("req");
       start_item(req);
       req.ahb_1kb_boundary.constraint_mode(0);
       req.size_aligned_add_boundary.constraint_mode(0);
@@ -532,8 +532,8 @@ class ahb_invalid_addr extends ahb_m_sequence ;
  
     task body();
       `uvm_info("SEQ", "inside body", UVM_NONE);
-      req = ahb_seq_item::type_id::create("req");
       for(int i = 0; i < NO_OF_TRANS; i++) begin 
+      req = ahb_seq_item::type_id::create("req");
       start_item(req);
 	  if (i == 5) begin
       		req.size_aligned_add_boundary.constraint_mode(0);
@@ -554,7 +554,7 @@ class ahb_invalid_addr extends ahb_m_sequence ;
 endclass
 
 
-										///Wrtie and read task from test
+										///Write and read task from test
 class ahb_task_test extends ahb_m_sequence ;
     `uvm_object_utils(ahb_task_test)
 
@@ -571,6 +571,7 @@ class ahb_task_test extends ahb_m_sequence ;
       `uvm_info("SEQ", "inside body", UVM_NONE);
       req = ahb_seq_item::type_id::create("req");
       start_item(req);
+      		req.size_aligned_add_boundary.constraint_mode(0);
         	assert(req.randomize with {HADDR == addr; HSIZE == size; 
 									   foreach(HWDATA[i]){
 									   HWDATA[i] == wdata[i]}; HWRITE == write;
@@ -579,4 +580,51 @@ class ahb_task_test extends ahb_m_sequence ;
 	    req.print();
       finish_item(req);
     endtask
+endclass
+
+
+										///Data Pattern
+
+typedef enum bit [2:0] {WALKING_ZERO, WALKING_ONE, ALL_ZEROS, ALL_ONES, RANDOM_DATA} data_pattern;
+
+class ahb_data_pattern extends ahb_m_sequence;
+  `uvm_object_utils(ahb_data_pattern)
+
+  rand data_pattern pattern;
+
+  bit [DATA_WIDTH-1:0] walk_one = 32'h0000_0001;
+  bit [DATA_WIDTH-1:0] walk_zero = 32'hFFFF_FFFE;
+
+  function new(string name = "ahb_data_pattern");
+    super.new(name);
+  endfunction
+
+  task body();
+	repeat(NO_OF_TRANS) begin
+	`uvm_info("SEQ", $sformatf( "Pattern: %0b",pattern), UVM_NONE);
+	  //walk_one = 32'h0000_0001;
+	  //walk_zero = 32'hFFFF_FFFE;
+      `uvm_info("SEQ", $sformatf( "Pattern: %0b",pattern), UVM_NONE);
+      req = ahb_seq_item::type_id::create("req");
+      start_item(req);
+
+      assert (req.randomize() with {HWRITE == 1'b1; HBURST == BURST_OP;
+        foreach (HWDATA[i]) {
+          if (pattern == ALL_ZEROS)    
+			HWDATA[i] == 32'h0000_0000;
+          if (pattern == ALL_ONES)     
+			HWDATA[i] == 32'hFFFF_FFFF;
+		  if (pattern == WALKING_ONE)  
+            HWDATA[i] == walk_one << i;
+          if (pattern == WALKING_ZERO) 
+            HWDATA[i] == ~walk_one << i;
+        }
+      });
+        walk_one  = {walk_one[30:0], walk_one[31]};
+        walk_zero = {walk_zero[30:0], walk_zero[31]};
+        `uvm_info("SEQ", "Sequence Items", UVM_NONE);
+		req.print();
+      finish_item(req);
+	end
+  endtask
 endclass

@@ -74,7 +74,7 @@ class ahb_seq_item extends uvm_sequence_item;
 
   constraint size_dist {HSIZE dist {0:=25, 1:=25, 2:=50};}
      
-  constraint data_size {HWDATA.size() inside {[1:32]};}    //WData queue size is inside [1:32]
+  constraint data_size {soft HWDATA.size() inside {[1:32]};}    //WData queue size is inside [1:32]
 
                        // Size <= Data_width of Wdata      
   constraint size_datawidth {DATA_WIDTH == 8 -> HSIZE == 0;
@@ -114,7 +114,7 @@ class ahb_seq_item extends uvm_sequence_item;
 
   //// HWDATA depends on transfer size
   constraint hwdata_hsize { foreach (HWDATA[i]) {
-				if (HSIZE == 3'b000)
+						if (HSIZE == 3'b000)
               				HWDATA[i][DATA_WIDTH-1:8] == 0;
             			else if (HSIZE == 3'b001)
                 			HWDATA[i][DATA_WIDTH-1:16] == 0;

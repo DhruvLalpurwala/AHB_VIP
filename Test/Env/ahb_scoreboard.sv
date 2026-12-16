@@ -35,7 +35,7 @@ class ahb_scoreboard extends uvm_scoreboard;
 	if (!m_tx.reset_h) begin     //if hard reset low
 	  sco_mem.delete();          //ref memory delete
     end
-	else
+	else if(m_tx.HREADYOUT && !m_tx.HRESP)
     	m_queue.push_back(m_tx);    //push the transaction from master monitor to m queue
   endfunction
   
@@ -43,7 +43,7 @@ class ahb_scoreboard extends uvm_scoreboard;
     if(!s_tx.reset_h && !s_tx.reset_s) begin   //if both reset low s_queue delete
 	  s_queue.delete();
 	end
-	else
+	else if(s_tx.HREADYOUT && !s_tx.HRESP)
     	s_queue.push_back(s_tx);
   endfunction
   

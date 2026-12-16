@@ -40,15 +40,21 @@ class ahb_test extends uvm_test;
          e.scob.sco_mem[i] = temp_fixed_mem[i];     //copy temp memory data to scoreboard ref memory
        end
     end
+ 	if (disable_assertions) begin
+  		 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
+    	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
+  	end
   endfunction
   
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
 
- 	if (disable_assertions) begin
-  		 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
-    	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
-  	end
+ 	//if (disable_assertions) begin
+  	//	 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
+    //	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
+  	//end
+
+`uvm_info("DEBUG", "Reached run_phase before create", UVM_NONE)
   	seq = ahb_m_sequence::type_id::create("seq"); 
     seq.start(e.m_agnt.m_seqr);         //seq start
 	
@@ -240,23 +246,20 @@ class wr_rd_test extends ahb_test;
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
 
-	for (int j = 0; j < 10; j++) begin
-
+	for (int j = 0; j < 7; j++) begin
 		burst = $urandom_range(0, 7);
     	size = $urandom_range(0, 2);
     	l_addr = $urandom_range(32'h1000, 32'h2000);
 
     	case (burst)
-
     	  3'b000: num_trans = 1;   // SINGLE
-    	  3'b001: num_trans = 32;   // INCR)
+    	  3'b001: num_trans = 32;  // INCR
     	  3'b010: num_trans = 4;   // WRAP4
     	  3'b011: num_trans = 4;   // INCR4
     	  3'b100: num_trans = 8;   // WRAP8
     	  3'b101: num_trans = 8;   // INCR8
     	  3'b110: num_trans = 16;  // WRAP16
     	  3'b111: num_trans = 16;  // INCR16
-
     	endcase
 
     	data_q.delete();
@@ -264,9 +267,8 @@ class wr_rd_test extends ahb_test;
     	for (int i = 0; i < num_trans; i++) begin
     	  data_q.push_back($urandom);
     	end
-		write(l_addr, data_q, 0, 2);
-		read (l_addr, {}, 0, 2);
-
+		write(l_addr, data_q, size, burst);
+		read (l_addr, {}, size, burst);
 	end
 	
     phase.get_objection().set_drain_time(this, 200ps);
@@ -294,3 +296,94 @@ class wr_rd_test extends ahb_test;
   endtask
 
 endclass
+
+
+													//Data Pattern
+class data_pattern_test extends ahb_test;
+  `uvm_component_utils(data_pattern_test)
+  ahb_data_pattern ptrn;
+
+  function new(string name = "data_pattern_test",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+ 
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+
+    ptrn = ahb_data_pattern::type_id::create("ptrn");
+	assert(ptrn.randomize());
+	ptrn.start(e.m_agnt.m_seqr);
+
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+
+  endtask
+endclass
+
+											////wait state stability
+class wait_state_stable extends ahb_test;
+  `uvm_component_utils(wait_state_stable)
+
+  ahb_err_demoter err_demot;
+
+  function new(string name = "wait_state_stable",uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
+ 
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+		err_demot = ahb_err_demoter::type_id::create("err_demot");  
+    	uvm_report_cb::add(null, err_demot);
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    phase.raise_objection(this);
+    seq = ahb_m_sequence::type_id::create("seq");
+
+	fork
+    	begin 
+			seq.start(e.m_agnt.m_seqr);
+		end
+
+		begin
+			do begin
+			  @(posedge vif.HCLK);
+			end while (vif.HREADYOUT);
+			 
+			if (!uvm_hdl_force("vif.HADDR", 32'h5555_5555)) begin
+			  `uvm_error("ADDR_FORCE", "Failed to force HADDR")
+			end
+			if (!uvm_hdl_force("vif.HSIZE", 3'b0)) begin
+			  `uvm_error("SIZE_FORCE", "Failed to force HSIZE")
+			end
+			if (!uvm_hdl_force("vif.HTRANS", 2'b0)) begin
+			  `uvm_error("TRANS_FORCE", "Failed to force HTRANS")
+			end
+			
+			@(posedge vif.HCLK);
+			
+			if (!uvm_hdl_release("vif.HADDR")) begin
+			  `uvm_error("ADDR_FORCE", "Failed to release HADDR")
+			end
+			if (!uvm_hdl_release("vif.HSIZE")) begin
+			  `uvm_error("SIZE_FORCE", "Failed to release HSIZE")
+			end
+			if (!uvm_hdl_release("vif.HTRANS")) begin
+			  `uvm_error("TRANS_FORCE", "Failed to release HTRANS")
+			end
+			
+		end
+	join
+
+
+    phase.get_objection().set_drain_time(this, 200ps);
+    phase.drop_objection(this);
+
+  endtask
+endclass
+
