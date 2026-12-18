@@ -31,8 +31,8 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
   endfunction
 
   task run_phase(uvm_phase phase);
-    init();  //task performs the initialization of signals
 	forever begin
+    init();  //task performs the initialization of signals
     wait_for_reset(); //task performs wait for reset to be 1
 	fork
 		begin
@@ -53,11 +53,6 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
 
   task address_phase();
     forever begin
-      if(!vif.HRESETn && !vif.HRESETns) begin    //Reset = 0
-        `DRIVE_IF_S.HREADYOUT <= 1;
-		`DRIVE_IF_S.HRESP <= 0;
-      end
-      else begin
         @(`DRIVE_IF_S);  //change in clocking block
 		if (`DRIVE_IF_S.HTRANS == IDLE || `DRIVE_IF_S.HTRANS == BUSY) begin
 			`DRIVE_IF_S.HREADYOUT <= 1'b1;        //HReadyout is 1
@@ -76,7 +71,6 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
 			end
         	done.put(1);   //Once signal drives at interface, semphone put a key so that driver get the key and this two phase work as pipeline    
         end
-      end
     end
   endtask
   
@@ -84,10 +78,6 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
     forever begin
       done.get(1);       //once get the key it start the data phase for driving the HWDATA 
 
-      if(!vif.HRESETn && !vif.HRESETns) begin     //Reset = 0
-        `DRIVE_IF_S.HRDATA <= 0; 
-      end
-      else begin
 		if (error_resp) begin
 		  error_response();
 		  addr_q.delete();
@@ -106,9 +96,6 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
         	end
 
         	else if (!`DRIVE_IF_S.HWRITE && addr_q.size() > 0) begin  //if write = 0 and address queue > 0
-        	   //while(!vif.HREADYOUT) begin //Hreadyout is 0 -> insert the wait cycles
-        	   //    @(`DRIVE_IF_S);
-        	   //end
         	   bytes = 1 << `DRIVE_IF_S.HSIZE;  //retrieve the data from memory according to HSIZE
         	   current_addr = addr_q.pop_front(); //pop the address from queue and assign to current address
         	   for (int i = 0; i < bytes; i++) begin //loop for retrieving the data acc. to hsize
@@ -119,7 +106,6 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
         	   end
         	end
 		end
-      end
     end
   endtask
   
@@ -131,17 +117,14 @@ class ahb_s_driver extends uvm_driver#(ahb_seq_item);
     `DRIVE_IF_S.HREADYOUT <= 1;
     `DRIVE_IF_S.HRDATA <= 0; 
     `DRIVE_IF_S.HRESP <= 0;
+	addr_q.delete();
+	current_addr = 0;
   endtask
 
   task reset_low();   //flush while reset low
-    `DRIVE_IF_S.HREADYOUT <= 1;
-    `DRIVE_IF_S.HRDATA <= 0; 
-    `DRIVE_IF_S.HRESP <= 0;
-	if (!vif.HRESETn) begin    //Hard reset low the memory flushes
-		mem.delete();	
-	end
-	addr_q.delete();
-	current_addr = 0;
+    if (!vif.HRESETn) begin    //Hard reset low the memory flushes
+    	mem.delete();	
+    end
   endtask
 
   task error_response();

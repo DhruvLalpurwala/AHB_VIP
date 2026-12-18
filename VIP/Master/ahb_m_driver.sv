@@ -49,8 +49,8 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
   endfunction
   
   task run_phase(uvm_phase phase);
-    init();  //task performs the initialization of signals
 	forever begin
+    init();  //task performs the initialization of signals
     wait_for_reset(); //task performs wait for reset to be 1
 	fork
 		begin
@@ -64,7 +64,7 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
 		end
 	join_any     
 	disable fork;
-    reset_low();      //flush everything if reset is low
+    //reset_low();      //flush everything if reset is low
 	end
   endtask
   
@@ -84,15 +84,7 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
    	  	    end
 		 end
    	  	 current_addr = req.HADDR;           //assign req.HADDR to current_addr
-   	  	 
-   	  	 if(!vif.HRESETn && !vif.HRESETns) begin              //Reset is 0 -> drive 0 to interface for address and control signals
-   	  	     	`DRIVE_IF_M.HWRITE <= 0;
-   				`DRIVE_IF_M.HADDR <= 0;
-   				`DRIVE_IF_M.HTRANS <= IDLE;
-   				`DRIVE_IF_M.HBURST <= 0;
-   				`DRIVE_IF_M.HSIZE <= 0;
-   	  	 end
-   	  	 else begin
+
    	  	   if (req.HBURST == SINGLE) begin   //HBurst is single
    	  	   	@(`DRIVE_IF_M);              //change in clocking block
    	  	   	
@@ -164,11 +156,10 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
 
    	  	   	end
    	  	   end
-   	  	 end
    	 end
    	 else begin              //if next req is not available
    	    @(`DRIVE_IF_M);      //change in clocking block
-        wait_state();
+        //wait_state();
    	    `DRIVE_IF_M.HTRANS <= IDLE;    //Transfer type is IDLE
    	 end
     end
@@ -177,12 +168,7 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
   task data_phase();
       forever begin
         done.get(1);     //once get the key it start the data phase for driving the HWDATA 
-	
-        if(!vif.HRESETn && !vif.HRESETns) begin  //reset is 0 -> HWDATA is 0
-         `DRIVE_IF_M.HWDATA <= 0; 
-    	 `DRIVE_IF_M.HWSTRB <= 0; 
-        end
-        else begin
+
 	 	   @(`DRIVE_IF_M); //change in clocking block         
            wait_state();
 		   if(vif.HWRITE)begin   //Write is 1 
@@ -194,7 +180,6 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
             `DRIVE_IF_M.HWDATA <= 0;
             `DRIVE_IF_M.HWSTRB <= 0;
            end
-        end
       end
   endtask
   
@@ -203,13 +188,18 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
   endtask
   
   task init();   //initialize the signals
-    `DRIVE_IF_M.HWRITE <= 0;
-    `DRIVE_IF_M.HADDR <= 0;
-    `DRIVE_IF_M.HWDATA <= 0; 
+  	`DRIVE_IF_M.HWRITE <= 0;
+   	`DRIVE_IF_M.HADDR <= 0;
+   	`DRIVE_IF_M.HTRANS <= IDLE;
+   	`DRIVE_IF_M.HBURST <= 0;
+   	`DRIVE_IF_M.HSIZE <= 0;
     `DRIVE_IF_M.HWSTRB <= 0; 
-    `DRIVE_IF_M.HTRANS <= IDLE;
-    `DRIVE_IF_M.HBURST <= 0;
-    `DRIVE_IF_M.HSIZE <= 0;
+    `DRIVE_IF_M.HWDATA <= 0; 
+	data_q.delete();
+	strb_q.delete();
+	current_addr = 0;
+    wrap_boundary = 0;
+    upper_boundary = 0;
   endtask
 
   task wait_state();
@@ -227,20 +217,20 @@ class ahb_m_driver extends uvm_driver#(ahb_seq_item);
 	end
   endtask
 
-  task reset_low();    //RESET is low
-  	`DRIVE_IF_M.HWRITE <= 0;
-   	`DRIVE_IF_M.HADDR <= 0;
-   	`DRIVE_IF_M.HTRANS <= IDLE;
-   	`DRIVE_IF_M.HBURST <= 0;
-   	`DRIVE_IF_M.HSIZE <= 0;
-    `DRIVE_IF_M.HWSTRB <= 0; 
-    `DRIVE_IF_M.HWDATA <= 0; 
-	data_q.delete();
-	strb_q.delete();
-	current_addr = 0;
-    wrap_boundary = 0;
-    upper_boundary = 0;
-  endtask
+  //task reset_low();    //RESET is low
+  //	`DRIVE_IF_M.HWRITE <= 0;
+  // 	`DRIVE_IF_M.HADDR <= 0;
+  // 	`DRIVE_IF_M.HTRANS <= IDLE;
+  // 	`DRIVE_IF_M.HBURST <= 0;
+  // 	`DRIVE_IF_M.HSIZE <= 0;
+  //  `DRIVE_IF_M.HWSTRB <= 0; 
+  //  `DRIVE_IF_M.HWDATA <= 0; 
+  //  data_q.delete();
+  //  strb_q.delete();
+  //  current_addr = 0;
+  //  wrap_boundary = 0;
+  //  upper_boundary = 0;
+  //endtask
 
 endclass
 

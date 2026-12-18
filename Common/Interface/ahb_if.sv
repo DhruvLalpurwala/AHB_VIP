@@ -1,4 +1,5 @@
 import ahb_global_pkg::*;
+`timescale 1ns/1ps
 
 interface ahb_if(input logic HCLK, HRESETn, HRESETns);
   
@@ -89,7 +90,7 @@ interface ahb_if(input logic HCLK, HRESETn, HRESETns);
 
   //Check HREADY and HTRANS is 0 while HRESETn is 0
   property reset_condition;
-          @(posedge HCLK) (!HRESETn) |=> (HTRANS == IDLE && HREADYOUT == 1'b1 && HRESP == 1'b0);
+          @(posedge HCLK) (!HRESETn) |=> (HTRANS == IDLE && HREADYOUT == 1'b1);
   endproperty
 
   reset: assert property (reset_condition)

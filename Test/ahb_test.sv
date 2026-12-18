@@ -28,10 +28,19 @@ class ahb_test extends uvm_test;
 	if ($value$plusargs("DISABLE_ASSERTIONS=%b", disable_assertions)) begin  //assertions enable and disbale
         `uvm_info("DISABLE_ASSERT", $sformatf("Disable assertion: %0b", disable_assertions), UVM_NONE)
 	end
+ 	if (disable_assertions) begin
+  		 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
+    	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
+  	end
   endfunction
 
   function void end_of_elaboration_phase(uvm_phase phase);
-    super.end_of_elaboration_phase(phase);
+  	super.end_of_elaboration_phase(phase);
+	uvm_top.print_topology();
+  endfunction
+
+  function void start_of_simulation_phase(uvm_phase phase);
+    super.start_of_simulation_phase(phase);
     if (mem_file_path != "") begin            //if file is there
       $readmemh(mem_file_path, temp_fixed_mem);  //read memory file and copy to temp memory
       `uvm_info("Test", "Local memory model preloaded successfully", UVM_LOW)
@@ -40,10 +49,6 @@ class ahb_test extends uvm_test;
          e.scob.sco_mem[i] = temp_fixed_mem[i];     //copy temp memory data to scoreboard ref memory
        end
     end
- 	if (disable_assertions) begin
-  		 $assertoff(0, tb.ahb_if);       //assertion off if disable assertions is 1
-    	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
-  	end
   endfunction
   
   task run_phase(uvm_phase phase);
@@ -54,11 +59,12 @@ class ahb_test extends uvm_test;
     //	 `uvm_info("ASSERTION", "ahb assertions disabled", UVM_MEDIUM)
   	//end
 
-`uvm_info("DEBUG", "Reached run_phase before create", UVM_NONE)
+	wait (vif.HRESETn && vif.HRESETns);
   	seq = ahb_m_sequence::type_id::create("seq"); 
+	//@(posedge vif.HCLK);
     seq.start(e.m_agnt.m_seqr);         //seq start
 	
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
   endtask
 
@@ -83,6 +89,7 @@ class error_inject_fr extends ahb_test;
 
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
+	wait (vif.HRESETn && vif.HRESETns);
     seq = ahb_m_sequence::type_id::create("seq");
 
 	fork
@@ -112,7 +119,7 @@ class error_inject_fr extends ahb_test;
 	join
 
 
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
 
   endtask
@@ -144,9 +151,10 @@ class error_inject_cb extends ahb_test;
 
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
+	wait (vif.HRESETn && vif.HRESETns);
     seq = ahb_m_sequence::type_id::create("seq");
 	seq.start(e.m_agnt.m_seqr);
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
 
   endtask
@@ -179,9 +187,10 @@ class error_burst extends ahb_test;
 
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
+	wait (vif.HRESETn && vif.HRESETns);
     seq = ahb_m_sequence::type_id::create("seq");
 	seq.start(e.m_agnt.m_seqr);
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
 
   endtask
@@ -204,6 +213,7 @@ class reset_test extends ahb_test;
     phase.raise_objection(this);
 
 	forever begin
+		wait (vif.HRESETn && vif.HRESETns);
 		seq = ahb_m_sequence::type_id::create("seq");  
     fork
 		begin
@@ -218,7 +228,7 @@ class reset_test extends ahb_test;
 		if(vif.HRESETn && vif.HRESETns) break;     //if both reset high the forever breaks
 	end
 
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
   endtask
 
@@ -271,11 +281,12 @@ class wr_rd_test extends ahb_test;
 		read (l_addr, {}, size, burst);
 	end
 	
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
   endtask
 
   task write (input bit[ADDR_WIDTH-1:0] addr, input bit[DATA_WIDTH-1:0] wdata [$],input bit[2:0] size, input bit[2:0] burst);
+	wait (vif.HRESETn && vif.HRESETns);
   	seq = ahb_m_sequence::type_id::create("seq"); 
 	seq.write = 1;
 	seq.addr = addr;
@@ -286,6 +297,7 @@ class wr_rd_test extends ahb_test;
   endtask
 
   task read (input bit[ADDR_WIDTH-1:0] addr, input bit[DATA_WIDTH-1:0] wdata [$], input bit[2:0] size, input bit[2:0] burst);
+	wait (vif.HRESETn && vif.HRESETns);
   	seq = ahb_m_sequence::type_id::create("seq"); 
 	seq.write = 0;
 	seq.addr = addr;
@@ -314,11 +326,12 @@ class data_pattern_test extends ahb_test;
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
 
+	wait (vif.HRESETn && vif.HRESETns);
     ptrn = ahb_data_pattern::type_id::create("ptrn");
 	assert(ptrn.randomize());
 	ptrn.start(e.m_agnt.m_seqr);
 
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
 
   endtask
@@ -343,6 +356,7 @@ class wait_state_stable extends ahb_test;
 
   task run_phase(uvm_phase phase);
     phase.raise_objection(this);
+	wait (vif.HRESETn && vif.HRESETns);
     seq = ahb_m_sequence::type_id::create("seq");
 
 	fork
@@ -381,7 +395,7 @@ class wait_state_stable extends ahb_test;
 	join
 
 
-    phase.get_objection().set_drain_time(this, 200ps);
+    phase.get_objection().set_drain_time(this, 200ns);
     phase.drop_objection(this);
 
   endtask

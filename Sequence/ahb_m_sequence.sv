@@ -485,43 +485,6 @@ class ahb_wr_rd_addr_q extends ahb_m_sequence;
   
 endclass
 
-
-                                   ////Scoreboard failure
-//class ahb_sco_fail extends ahb_m_sequence;
-//    `uvm_object_utils(ahb_sco_fail)
-// 
-//    function new(string name = "ahb_sco_fail");
-//      super.new(name);
-//    endfunction
-// 
-//    task body();
-//      `uvm_info("SEQ", "inside body", UVM_NONE);
-//
-//      for (int i = 0; i<2; i++) begin
-//      req = ahb_seq_item  ::type_id::create("req");
-//      start_item(req);
-//        if(i%2 == 0)begin
-//      	  req.size_aligned_add_boundary.constraint_mode(0);
-//          req.ahb_1kb_boundary.constraint_mode(0);
-//          assert(req.randomize with {HWRITE == 1'b1; HADDR == 32'hFFFF_FFFF;
-//				     HBURST == 0; HSIZE == 2;});  /////randomize the sequence items and send it to the driver
-//          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
-//          req.print();
-//          end
-//        else begin
-//      	  req.size_aligned_add_boundary.constraint_mode(0);
-//      	  req.ahb_1kb_boundary.constraint_mode(0);
-//          assert(req.randomize with {HWRITE == 1'b0; HADDR == 32'hFFFF_FFFF; 
-//                                         HBURST == 0; HSIZE == 2;});
-//          `uvm_info("SEQ", $sformatf( "Seq transaction: %0d",i), UVM_NONE);
-//          req.print();
-//        end
-//        finish_item(req); 
-//      end
-//    endtask
-//endclass
-
-
 								/////Invalid Address
 class ahb_invalid_addr extends ahb_m_sequence ;
     `uvm_object_utils(ahb_invalid_addr)
@@ -601,7 +564,6 @@ class ahb_data_pattern extends ahb_m_sequence;
 
   task body();
 	repeat(NO_OF_TRANS) begin
-	`uvm_info("SEQ", $sformatf( "Pattern: %0b",pattern), UVM_NONE);
 	  //walk_one = 32'h0000_0001;
 	  //walk_zero = 32'hFFFF_FFFE;
       `uvm_info("SEQ", $sformatf( "Pattern: %0b",pattern), UVM_NONE);
@@ -620,8 +582,8 @@ class ahb_data_pattern extends ahb_m_sequence;
             HWDATA[i] == ~walk_one << i;
         }
       });
-        walk_one  = {walk_one[30:0], walk_one[31]};
-        walk_zero = {walk_zero[30:0], walk_zero[31]};
+        walk_one  = {walk_one[DATA_WIDTH-2:0], walk_one[DATA_WIDTH-1]};
+        walk_zero = {walk_zero[DATA_WIDTH-2:0], walk_zero[DATA_WIDTH-1]};
         `uvm_info("SEQ", "Sequence Items", UVM_NONE);
 		req.print();
       finish_item(req);

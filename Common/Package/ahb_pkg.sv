@@ -1,5 +1,7 @@
 //`include "../Interface/ahb_if.sv"
 package ahb_pkg;
+  timeunit 1ns;
+  timeprecision 1ps;
 `include "uvm_macros.svh"
   import uvm_pkg::*;
   import ahb_global_pkg::*;
